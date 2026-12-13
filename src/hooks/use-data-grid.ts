@@ -182,7 +182,7 @@ const resolveDataRowIndex = <TData extends DataGridRowData>(
     return null;
   }
   const originalRowIndex = currentData.indexOf(row.original);
-  return originalRowIndex === -1 ? update.rowIndex : originalRowIndex;
+  return originalRowIndex === -1 ? null : originalRowIndex;
 };
 
 const groupUpdatesByRow = <TData extends DataGridRowData>(
@@ -203,12 +203,13 @@ const groupUpdatesByRow = <TData extends DataGridRowData>(
   return rowUpdatesMap;
 };
 
-const applyRowUpdates = <TData extends DataGridRowData>(
+export const applyRowUpdates = <TData extends DataGridRowData>(
   rowUpdatesMap: Map<number, RowUpdate[]>,
   rows: Row<DataGridFeatures, TData>[] | undefined,
   currentData: readonly TData[],
 ): TData[] => {
-  const tableRowCount = rows?.length ?? currentData.length;
+  // A filtered row model is only a view. Never truncate the underlying table.
+  const tableRowCount = currentData.length;
   const newData: TData[] = Array.from({ length: tableRowCount });
 
   for (let i = 0; i < tableRowCount; i += 1) {
@@ -295,7 +296,7 @@ const buildTsv = <TData extends DataGridRowData>(
     .join("\n");
 };
 
-const getEmptyCellValue = (cellVariant: CellOpts["variant"] | undefined): CellValue => {
+export const getEmptyCellValue = (cellVariant: CellOpts["variant"] | undefined): CellValue => {
   if (cellVariant === "multi-select" || cellVariant === "file") {
     return [];
   }
@@ -465,7 +466,10 @@ const coerceText = (pastedValue: string): PasteCoercion => {
   return acceptCell(pastedValue);
 };
 
-const coercePastedValue = (pastedValue: string, cellOpts: CellOpts | undefined): PasteCoercion => {
+export const coercePastedValue = (
+  pastedValue: string,
+  cellOpts: CellOpts | undefined,
+): PasteCoercion => {
   switch (cellOpts?.variant) {
     case "number": {
       return coerceNumber(pastedValue);
@@ -779,7 +783,7 @@ const getRowIndicesToDelete = <TData extends DataGridRowData>(
   rows: Row<DataGridFeatures, TData>[],
 ): number[] => {
   if (Object.keys(state.rowSelection).length > 0) {
-    return rows.filter((row) => state.rowSelection[row.id]).map((row) => row.index);
+    return rows.flatMap((row) => (state.rowSelection[row.id] ? [row.index] : []));
   }
   if (state.selectionState.selectedCells.size > 0) {
     const rowIndices = new Set<number>();
@@ -3262,6 +3266,7 @@ const useDataGrid = <TData extends DataGridRowData>({
       hasSelection,
       headerRef,
       measureElement,
+      onScrollToRow,
       onRowAdd: propsRef.current.onRowAdd ? onRowAdd : undefined,
       pasteDialog,
       rowHeight,
@@ -3274,6 +3279,7 @@ const useDataGrid = <TData extends DataGridRowData>({
       virtualTotalSize,
     }),
     [
+      onScrollToRow,
       propsRef,
       dir,
       table,

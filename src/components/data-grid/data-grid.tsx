@@ -28,7 +28,7 @@ const getAriaSort = (currentSort: ColumnSort | undefined, isSortable: boolean) =
 
 interface DataGridProps<TData extends DataGridRowData>
   extends
-    Omit<ReturnType<typeof useDataGrid<TData>>, "dir">,
+    Omit<ReturnType<typeof useDataGrid<TData>>, "dir" | "onScrollToRow">,
     Omit<React.ComponentProps<"div">, "contextMenu"> {
   dir?: Direction;
   height?: number;
@@ -220,6 +220,7 @@ export const DataGrid = <TData extends DataGridRowData>({
                 measureElement={measureElement}
                 rowHeight={rowHeight}
                 columns={columns}
+                columnOrder={table.state.columnOrder}
                 columnVisibility={columnVisibility}
                 columnPinning={columnPinning}
                 focusedCell={focusedCell}

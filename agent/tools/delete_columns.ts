@@ -3,7 +3,7 @@ import { defineTool } from "eve/tools";
 import { deleteColumnsInputSchema } from "../../src/lib/assistant-schemas";
 
 export default defineTool({
-  description: `Use this tool to remove columns from the spreadsheet. This permanently deletes the specified columns and all their data.
+  description: `Use this tool to remove columns from the spreadsheet. This proposes a deletion for explicit review in the grid.
 
 ## When to Use This Tool
 
@@ -39,7 +39,7 @@ User: Remove the Description and Comments columns
   outputSchema: deleteColumnsInputSchema,
   toModelOutput: (output) => ({
     type: "text",
-    value: `Successfully deleted ${output.columnIds.length} column${
+    value: `Requested review for deleting ${output.columnIds.length} column${
       output.columnIds.length === 1 ? "" : "s"
     }.`,
   }),

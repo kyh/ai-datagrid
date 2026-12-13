@@ -1682,13 +1682,15 @@ export const FileCell = <TData extends DataGridRowData>({
           }
 
           const finalFiles = filesWithTemp
+            .values()
             .map((f) => {
               if (uploadingIds.has(f.id)) {
                 return uploadedFiles.find((uf) => uf.name === f.name) ?? f;
               }
               return f;
             })
-            .filter((f) => f.url !== undefined);
+            .filter((f) => f.url !== undefined)
+            .toArray();
 
           setFiles(finalFiles);
           setUploadingFiles(new Set());

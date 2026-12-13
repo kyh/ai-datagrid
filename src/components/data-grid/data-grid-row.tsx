@@ -53,6 +53,7 @@ interface DataGridRowProps<TData extends RowData> extends React.ComponentProps<"
   rowMapRef: React.RefObject<Map<number, HTMLDivElement>>;
   rowHeight: RowHeightValue;
   columns: readonly ColumnDef<DataGridFeatures, TData>[];
+  columnOrder: string[];
   columnVisibility: ColumnVisibilityState;
   columnPinning: ColumnPinningState;
   focusedCell: CellPosition | null;
@@ -75,6 +76,7 @@ const DataGridRowImpl = <TData extends DataGridRowData>({
   rowMapRef,
   rowHeight,
   columns: _columns,
+  columnOrder: _columnOrder,
   columnVisibility: _columnVisibility,
   columnPinning: _columnPinning,
   focusedCell,
@@ -242,7 +244,7 @@ export const DataGridRow = genericMemo(DataGridRowImpl, (prev, next) => {
   }
 
   // Re-render if column visibility changed
-  if (prev.columnVisibility !== next.columnVisibility) {
+  if (prev.columnOrder !== next.columnOrder || prev.columnVisibility !== next.columnVisibility) {
     return false;
   }
 
@@ -292,10 +294,5 @@ export const DataGridRow = genericMemo(DataGridRowImpl, (prev, next) => {
   }
 
   // Re-render if columns changed (handles column metadata updates like options)
-  if (prev.columns !== next.columns) {
-    return false;
-  }
-
-  // Skip re-render - props are equal
-  return true;
+  return prev.columns === next.columns;
 });

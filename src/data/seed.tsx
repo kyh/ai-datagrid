@@ -154,7 +154,7 @@ const generatePerson = (id: number): Person => {
     };
   });
 
-  // oxlint-disable-next-line sort-keys -- faker draws are consumed in property order; reordering changes the seeded fixtures
+  // Faker draws are consumed in property order; reordering changes the seeded fixtures
   return {
     id: faker.string.nanoid(8),
     name: `${firstName} ${lastName}`,
@@ -218,7 +218,7 @@ const companyDescriptions = [
 const generateCompany = (): Company => {
   const companyName = faker.company.name();
 
-  // oxlint-disable-next-line sort-keys -- faker draws are consumed in property order; reordering changes the seeded fixtures
+  // Faker draws are consumed in property order; reordering changes the seeded fixtures
   return {
     id: faker.string.nanoid(8),
     name: companyName,
@@ -251,7 +251,11 @@ export const getCompaniesColumns = (
         onCheckedChange={(value) => {
           const onRowSelect = table.options.meta?.onRowSelect;
           if (onRowSelect) {
-            onRowSelect(row.index, !!value, false);
+            onRowSelect(
+              (table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1) - 1,
+              !!value,
+              false,
+            );
           } else {
             row.toggleSelected(!!value);
           }
@@ -261,7 +265,11 @@ export const getCompaniesColumns = (
             event.preventDefault();
             const onRowSelect = table.options.meta?.onRowSelect;
             if (onRowSelect) {
-              onRowSelect(row.index, !row.getIsSelected(), true);
+              onRowSelect(
+                (table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1) - 1,
+                !row.getIsSelected(),
+                true,
+              );
             }
           }
         }}
@@ -440,9 +448,9 @@ export const getSpreadsheetColumns = (
 
   return [
     {
-      cell: ({ row }) => (
+      cell: ({ row, table }) => (
         <div className="flex h-full items-center justify-center text-muted-foreground text-sm">
-          {row.index + 1}
+          {table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1}
         </div>
       ),
       enableHiding: false,
@@ -484,7 +492,11 @@ export const getPeopleColumns = (
         onCheckedChange={(value) => {
           const onRowSelect = table.options.meta?.onRowSelect;
           if (onRowSelect) {
-            onRowSelect(row.index, !!value, false);
+            onRowSelect(
+              (table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1) - 1,
+              !!value,
+              false,
+            );
           } else {
             row.toggleSelected(!!value);
           }
@@ -494,7 +506,11 @@ export const getPeopleColumns = (
             event.preventDefault();
             const onRowSelect = table.options.meta?.onRowSelect;
             if (onRowSelect) {
-              onRowSelect(row.index, !row.getIsSelected(), true);
+              onRowSelect(
+                (table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1) - 1,
+                !row.getIsSelected(),
+                true,
+              );
             }
           }
         }}
@@ -732,7 +748,7 @@ export const articleTags = [
 
 const generateArticle = (): Article => {
   const title = faker.lorem.sentence({ max: 8, min: 4 }).slice(0, -1);
-  // oxlint-disable-next-line sort-keys -- faker draws are consumed in property order; reordering changes the seeded fixtures
+  // Faker draws are consumed in property order; reordering changes the seeded fixtures
   return {
     id: faker.string.nanoid(8),
     title,
@@ -773,7 +789,11 @@ export const getArticlesColumns = (
         onCheckedChange={(value) => {
           const onRowSelect = table.options.meta?.onRowSelect;
           if (onRowSelect) {
-            onRowSelect(row.index, !!value, false);
+            onRowSelect(
+              (table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1) - 1,
+              !!value,
+              false,
+            );
           } else {
             row.toggleSelected(!!value);
           }
@@ -783,7 +803,11 @@ export const getArticlesColumns = (
             event.preventDefault();
             const onRowSelect = table.options.meta?.onRowSelect;
             if (onRowSelect) {
-              onRowSelect(row.index, !row.getIsSelected(), true);
+              onRowSelect(
+                (table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1) - 1,
+                !row.getIsSelected(),
+                true,
+              );
             }
           }
         }}
@@ -940,9 +964,9 @@ export const getRecipesColumns = (
   filterFn: FilterFn<DataGridFeatures, Recipe>,
 ): ColumnDef<DataGridFeatures, Recipe>[] => [
   {
-    cell: ({ row }) => (
+    cell: ({ row, table }) => (
       <div className="flex h-full items-center justify-center text-muted-foreground text-sm">
-        {row.index + 1}
+        {table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1}
       </div>
     ),
     enableHiding: false,
@@ -996,7 +1020,7 @@ const tweetAuthors = [
 const generateTweet = (): Tweet => {
   const author = faker.helpers.arrayElement(tweetAuthors);
   const tweetId = faker.string.numeric(19);
-  // oxlint-disable-next-line sort-keys -- faker draws are consumed in property order; reordering changes the seeded fixtures
+  // Faker draws are consumed in property order; reordering changes the seeded fixtures
   return {
     id: faker.string.nanoid(8),
     url: `https://x.com/${author.slice(1)}/status/${tweetId}`,
@@ -1051,7 +1075,11 @@ export const getTweetsColumns = (
         onCheckedChange={(value) => {
           const onRowSelect = table.options.meta?.onRowSelect;
           if (onRowSelect) {
-            onRowSelect(row.index, !!value, false);
+            onRowSelect(
+              (table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1) - 1,
+              !!value,
+              false,
+            );
           } else {
             row.toggleSelected(!!value);
           }
@@ -1061,7 +1089,11 @@ export const getTweetsColumns = (
             event.preventDefault();
             const onRowSelect = table.options.meta?.onRowSelect;
             if (onRowSelect) {
-              onRowSelect(row.index, !row.getIsSelected(), true);
+              onRowSelect(
+                (table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1) - 1,
+                !row.getIsSelected(),
+                true,
+              );
             }
           }
         }}
@@ -1169,7 +1201,11 @@ export const getEmailContactsColumns = (
         onCheckedChange={(value) => {
           const onRowSelect = table.options.meta?.onRowSelect;
           if (onRowSelect) {
-            onRowSelect(row.index, !!value, false);
+            onRowSelect(
+              (table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1) - 1,
+              !!value,
+              false,
+            );
           } else {
             row.toggleSelected(!!value);
           }
@@ -1179,7 +1215,11 @@ export const getEmailContactsColumns = (
             event.preventDefault();
             const onRowSelect = table.options.meta?.onRowSelect;
             if (onRowSelect) {
-              onRowSelect(row.index, !row.getIsSelected(), true);
+              onRowSelect(
+                (table.options.meta?.getVisualRowIndex?.(row.id) ?? row.index + 1) - 1,
+                !row.getIsSelected(),
+                true,
+              );
             }
           }
         }}

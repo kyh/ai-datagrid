@@ -1,22 +1,13 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { GeistSans as geistSans } from "geist/font/sans";
+import { GeistMono as geistMono } from "geist/font/mono";
 import { ThemeProvider } from "next-themes";
 import { Nav } from "@/components/nav";
 import { Toaster } from "@/components/ui/sonner";
 import { siteConfig } from "@/lib/config";
 import "./globals.css";
-
-const geistSans = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist-sans",
-});
-
-const geistMono = Geist_Mono({
-  subsets: ["latin"],
-  variable: "--font-geist-mono",
-});
 
 export const metadata: Metadata = {
   description: siteConfig.description,
@@ -92,7 +83,7 @@ const RootLayout = ({
   <html lang="en" suppressHydrationWarning>
     <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
       <ThemeProvider attribute="class">
-        <div className="grid min-h-dvh grid-cols-[auto_1fr] grid-rows-[auto_1fr] [grid-template-areas:'nav_toolbar''main_main']">
+        <div className="grid min-h-dvh grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_1fr] [grid-template-areas:'nav_toolbar''main_main']">
           <Nav />
           {children}
         </div>

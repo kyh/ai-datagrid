@@ -43,9 +43,7 @@ const toContextRow = (row: ContextRowSource) => {
   const entries: Record<string, JsonValue> = {};
   for (const [key, item] of Object.entries(row)) {
     if (item instanceof Date) {
-      // A pasted `Date` cell has no JSON contract; ship the empty object the
-      // serializer always produced for it rather than inventing one.
-      entries[key] = {};
+      entries[key] = item.toJSON();
       continue;
     }
     const json = jsonValueSchema.safeParse(item);

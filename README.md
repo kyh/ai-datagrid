@@ -6,6 +6,10 @@
 
 A forkable Next.js template featuring an Excel-like UI with AI integration. Build your own Airtable, Notion database, or Google Sheets alternative.
 
+## Try it in the workspace
+
+Select cells to reveal **Fill gaps** and **Clean up**. Review the suggested instruction before running it. Row deletion uses the selection captured when you submitted the request and waits for approval. You can also ask to add rows, change row height or hide columns.
+
 ## Features
 
 **Data Grid**
@@ -79,7 +83,7 @@ src/components/chat/     # chat composer (useEveAgent bridge), api key dialog
 src/components/data-grid/ # Grid: columns, cells, controls
 ```
 
-The streaming contract: the client sends the grid snapshot as eve `clientContext` on every turn (`send({ message, clientContext })`); each tool returns a structured payload the chat bridge receives as an `action.result` stream event, zod-parses against `assistant-schemas.ts`, and applies to the grid via callbacks — the server stays stateless.
+Each turn includes the current workspace in `clientContext`. Eve 1.x sends `call.requested` and `call.settled` separately. The adapter in `src/lib/tool-stream.ts` matches them by call ID. The client validates completed outputs with Zod before updating app state. The new workspace commands (`edit_grid`) share schemas in `src/lib/workspace-action.ts`.
 
 **Enrichment UX note**: cell enrichment is now a single `enrich_cells` tool call — the server fans out one `generateObject` per cell (5 concurrent, respecting each column's type, options, and prompt) and returns all updates in one batch. The old per-cell streaming progress is gone: the UI shows cell spinners + a shimmer while the tool runs, then applies the whole batch (failed cells surface as an error toast).
 
@@ -139,3 +143,9 @@ The streaming contract: the client sends the grid snapshot as eve `clientContext
 ## License
 
 MIT
+
+### Grid instructions
+
+The instruction bar sits above the grid. Select a cell, range or row and try “Clear these cells”, “Find every Patel”, “Pin Name to the left”, “Set A2 to 120 and B2 to Paid” or “Move Budget after Owner”. The bar follows the current selection. **Stop** cancels generation. Clipboard access, switching tables and deleting rows or columns wait for an explicit confirmation. Use the system file picker to attach a local file.
+
+The client snapshots visible rows on submission. Direct writes resolve one-based visible coordinates back to the original records. Enrichment uses zero-based source indexes and only applies to cells in the submitted selection. A removed or changed target rejects the batch instead of applying it to another record.
