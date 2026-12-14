@@ -347,6 +347,7 @@ const DataGridKeyboardShortcutsImpl = ({
 
     const query = input.toLowerCase();
     return shortcutGroups
+      .values()
       .map((group) => ({
         ...group,
         shortcuts: group.shortcuts.filter(
@@ -355,7 +356,8 @@ const DataGridKeyboardShortcutsImpl = ({
             shortcut.keys.some((key) => key.toLowerCase().includes(query)),
         ),
       }))
-      .filter((group) => group.shortcuts.length > 0);
+      .filter((group) => group.shortcuts.length > 0)
+      .toArray();
   }, [shortcutGroups, input]);
 
   React.useEffect(() => {

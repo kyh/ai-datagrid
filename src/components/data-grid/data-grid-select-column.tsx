@@ -151,29 +151,28 @@ const DataGridSelectCell = <TData extends RowData>({
   const { meta } = table.options;
   const onRowSelect = meta?.onRowSelect;
 
-  const rowNumber = enableRowMarkers
-    ? (meta?.getVisualRowIndex?.(row.id) ?? row.index + 1)
-    : undefined;
+  const visibleNumber = meta?.getVisualRowIndex?.(row.id) ?? row.index + 1;
+  const rowNumber = enableRowMarkers ? visibleNumber : undefined;
 
   const onCheckedChange = React.useCallback(
     (value: boolean) => {
       if (onRowSelect) {
-        onRowSelect(row.index, value, false);
+        onRowSelect(visibleNumber - 1, value, false);
       } else {
         row.toggleSelected(value);
       }
     },
-    [onRowSelect, row],
+    [onRowSelect, row, visibleNumber],
   );
 
   const onClick = React.useCallback(
     (event: React.MouseEvent) => {
       if (event.shiftKey) {
         event.preventDefault();
-        onRowSelect?.(row.index, !row.getIsSelected(), true);
+        onRowSelect?.(visibleNumber - 1, !row.getIsSelected(), true);
       }
     },
-    [onRowSelect, row],
+    [onRowSelect, row, visibleNumber],
   );
 
   if (readOnly) {

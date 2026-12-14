@@ -1,11 +1,14 @@
 "use client";
+import type { captureGridTurn } from "@/lib/grid-actions";
+import { actionSchema } from "@/lib/workspace-action";
+import { createToolStream } from "@/lib/tool-stream";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type { ColumnDef } from "@tanstack/react-table";
-import type { MessageStreamEvent } from "eve/client";
+import type { MessageStreamEvent } from "@/lib/tool-stream";
 import { useEveAgent } from "eve/react";
-import { KeyIcon, SparklesIcon } from "lucide-react";
-import { useCallback, useState } from "react";
+import { KeyIcon, SparklesIcon, SquareIcon, ArrowUpIcon, XIcon } from "lucide-react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -86,7 +89,8 @@ const isAuthError = (error: Error): boolean =>
   /unauthorized|forbidden|authentication|api.?key|credential|401|403/iu.test(error.message);
 
 interface ChatProps {
-  onColumnsGenerated?: (columns: ColumnDef<DataGridFeatures, DataGridRowData>[]) => void;
+  startTurn: () => ReturnType<typeof captureGridTurn>;
+  onColumnsGenerated?: (columns: ColumnDef<DataGridFeatures, DataGridRowData>[]) => number;
   onColumnsUpdated?: (updates: ColumnUpdate[]) => void;
   onColumnsDeleted?: (columnIds: string[]) => void;
   onDataEnriched?: (updates: CellUpdate[]) => void;
@@ -146,8 +150,12 @@ const applyGenerateColumns = (result: ToolResult, handlers: ToolResultHandlers):
   handlers.clearProgress();
   const { columns } = payload.data;
   if (handlers.onColumnsGenerated) {
-    handlers.onColumnsGenerated(columns.map(columnDefinitionToColumnDef));
-    toast.success(`Generated ${plural(columns.length, "column")}`);
+    const count = handlers.onColumnsGenerated(columns.map(columnDefinitionToColumnDef));
+    if (count) {
+      toast.success(`Generated ${plural(count, "column")}`);
+    } else {
+      toast.error("No new columns were added.");
+    }
   }
 };
 
@@ -173,7 +181,6 @@ const applyDeleteColumns = (result: ToolResult, handlers: ToolResultHandlers): v
   const { columnIds } = payload.data;
   if (columnIds.length > 0 && handlers.onColumnsDeleted) {
     handlers.onColumnsDeleted(columnIds);
-    toast.success(`Deleted ${plural(columnIds.length, "column")}`);
   }
 };
 
@@ -192,7 +199,6 @@ const applyEnrichCells = (result: ToolResult, handlers: ToolResultHandlers): voi
         value: update.value,
       })),
     );
-    toast.success(`Updated ${plural(updates.length, "cell")}`);
   }
   // Clear the spinner state for every cell the tool reported on
   for (const cell of [...updates, ...failures]) {
@@ -332,10 +338,9 @@ const applyToolResultToGrid = (result: ToolResult, handlers: ToolResultHandlers)
 };
 
 export const Chat = ({
+  startTurn,
   onColumnsGenerated,
   onColumnsUpdated,
-  onColumnsDeleted,
-  onDataEnriched,
   onFiltersAdded,
   onFiltersRemoved,
   onFiltersCleared,
@@ -348,7 +353,7 @@ export const Chat = ({
   getExistingSorts,
   hasSelection = false,
   initialInput = "",
-}: ChatProps = {}) => {
+}: ChatProps) => {
   // Use Zustand store for generating cells state
   const { setGeneratingCells, removeGeneratingCell } = useDataGridStore();
   // AI Prompt state
@@ -357,18 +362,26 @@ export const Chat = ({
   const [showApiKeyModal, setShowApiKeyModal] = useState(false);
   const [apiKey, , removeApiKey] = useLocalStorage(GATEWAY_API_KEY_STORAGE_KEY, "");
 
+  const turn = useRef<ReturnType<typeof captureGridTurn> | null>(null);
   const applyToolResult = useCallback(
     (incoming: MessageStreamEvent): void => {
       const result = parseCompletedToolResult(incoming);
       if (result === null) {
         return;
       }
+      if (result.toolName === "edit_grid") {
+        const parsed = actionSchema.safeParse(result.output);
+        if (parsed.success) {
+          turn.current?.run(parsed.data);
+        }
+        return;
+      }
       applyToolResultToGrid(result, {
         clearProgress: () => setProgress(null),
-        onColumnsDeleted,
+        onColumnsDeleted: turn.current?.deleteColumns,
         onColumnsGenerated,
         onColumnsUpdated,
-        onDataEnriched,
+        onDataEnriched: turn.current?.enrich,
         onFiltersAdded,
         onFiltersCleared,
         onFiltersRemoved,
@@ -381,8 +394,6 @@ export const Chat = ({
     [
       onColumnsGenerated,
       onColumnsUpdated,
-      onColumnsDeleted,
-      onDataEnriched,
       onFiltersAdded,
       onFiltersRemoved,
       onFiltersCleared,
@@ -393,9 +404,12 @@ export const Chat = ({
     ],
   );
 
+  const stream = useMemo(() => createToolStream(), []);
   const agent = useEveAgent({
     headers: resolveAuthHeaders,
     onError: (error) => {
+      setProgress(null);
+      setGeneratingCells(new Set());
       if (isAuthError(error)) {
         removeApiKey();
         toast.error("Invalid API key. Please enter a valid Vercel Gateway API key.");
@@ -404,7 +418,7 @@ export const Chat = ({
         toast.error(error.message || "Something went wrong");
       }
     },
-    onEvent: applyToolResult,
+    onEvent: (event) => stream(event, applyToolResult),
     // The turn is over (success, failure or cancellation): drop the shimmer and
     // any cell spinners the enrich flow left behind (e.g. the model never called
     // enrich_cells, or the turn errored mid-flight).
@@ -415,7 +429,13 @@ export const Chat = ({
   });
   const { status } = agent;
 
-  const isLoading = status === "submitted" || status === "streaming";
+  const [dismissed, setDismissed] = useState("");
+  const last = agent.messages.at(-1);
+  const answer =
+    last?.role === "assistant" && last.id !== dismissed
+      ? last.parts.map((part) => (part.type === "text" ? part.text : "")).join("")
+      : "";
+  const isLoading = status !== "idle";
 
   const needsKey = !apiKey && process.env.NODE_ENV !== "development";
 
@@ -441,30 +461,35 @@ export const Chat = ({
       }
 
       const selection = getSelectionContext?.() ?? null;
+      const snapshot = startTurn();
+      turn.current = snapshot;
 
       // Set generating cells before sending. Per-cell streaming is gone
       // (enrich_cells returns one batch), so this is a coarse spinner the
       // tool result (or turn end) clears.
       if (selection) {
-        const cellKeys = new Set(selection.selectedCells.map((c) => `${c.rowIndex}:${c.columnId}`));
+        const cellKeys = snapshot.keys;
         setGeneratingCells(cellKeys);
-        setProgress(`Enriching ${cellKeys.size} cell${cellKeys.size === 1 ? "" : "s"}...`);
+        setProgress(`Working on ${cellKeys.size} cell${cellKeys.size === 1 ? "" : "s"}...`);
       } else {
         setProgress("Processing...");
       }
 
       // Single-turn semantics (the old `setMessages([])`): every submit
       // starts a fresh session; state arrives via clientContext anyway.
-      agent.reset();
+      agent.newSession();
       const send = async () => {
         try {
           await agent.send(input.trim() || "Enrich selected cells", {
-            clientContext: buildGridContext({
-              columns: getExistingColumns?.() ?? [],
-              filters: getExistingFilters?.() ?? [],
-              selection,
-              sorts: getExistingSorts?.() ?? [],
-            }),
+            clientContext: {
+              view: snapshot.context,
+              ...buildGridContext({
+                columns: getExistingColumns?.() ?? [],
+                filters: getExistingFilters?.() ?? [],
+                selection,
+                sorts: getExistingSorts?.() ?? [],
+              }),
+            },
           });
         } catch {
           // failures surface via status/error/onError
@@ -479,6 +504,7 @@ export const Chat = ({
       hasSelection,
       needsKey,
       agent,
+      startTurn,
       getSelectionContext,
       getExistingColumns,
       getExistingFilters,
@@ -498,45 +524,100 @@ export const Chat = ({
 
   return (
     <>
-      <div
-        className="fixed bottom-3 left-1/2 z-50 -translate-x-1/2 w-full max-w-lg px-3"
-        data-grid-chat
-      >
-        {progress && (
-          <div className="mb-2 px-4">
+      <div className="grid-instruction" data-grid-chat>
+        {answer && last && (
+          <output className="agent-answer absolute top-full left-2 z-30 max-w-[min(36rem,96vw)] border shadow-lg">
+            <button
+              className="float-right ml-2"
+              type="button"
+              onClick={() => setDismissed(last.id)}
+              aria-label="Dismiss answer"
+            >
+              <XIcon size={14} />
+            </button>
+            {answer}
+          </output>
+        )}
+        <div className="agent-strip">
+          <strong>
+            <SparklesIcon size={14} />
+            {hasSelection ? "Selection" : "Table"}
+          </strong>
+          {(hasSelection
+            ? [
+                ["Fill gaps", "Fill only missing selected cells based on their rows."],
+                ["Clean up", "Standardize spelling and capitalization in selected cells."],
+                ["Summarize", "Summarize the selected cells without changing any data."],
+              ]
+            : [
+                ["Add rows", "Append 5 blank rows."],
+                [
+                  "Build tracker",
+                  "Create a project tracker with task, owner, due date and status columns and five example rows.",
+                ],
+                ["Reset view", "Clear filters and sorting."],
+              ]
+          ).map(([label, task]) => (
+            <button
+              type="button"
+              key={label}
+              disabled={isLoading}
+              onClick={() => setInput(task ?? "")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {progress && !answer && (
+          <div
+            className="absolute top-full left-2 z-30 rounded-md border bg-background px-3 py-1 shadow-sm"
+            aria-live="polite"
+          >
             <Shimmer className="text-xs">{progress}</Shimmer>
           </div>
         )}
-        <form onSubmit={handleSubmit}>
-          <InputGroup className="border border-border/50 supports-backdrop-filter:bg-background/80 bg-background/95 backdrop-blur shadow rounded-[1.25rem]">
+        <form className="min-w-0 flex-1" onSubmit={handleSubmit}>
+          <InputGroup className="rounded-xl shadow-none">
             <InputGroupTextarea
+              rows={1}
+              aria-label="Grid instruction"
+              className="min-h-8 max-h-24 text-sm"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onFocus={handleTextareaFocus}
               onKeyDown={handleKeyDown}
-              placeholder="Generate, or enrich..."
+              placeholder={
+                hasSelection ? "Transform selected cells…" : "Add columns, filter or sort…"
+              }
               disabled={isLoading}
             />
-            <InputGroupAddon align="block-end">
+            <InputGroupAddon align="inline-end">
               <InputGroupButton
                 variant="outline"
                 className="rounded-full"
                 size="icon-xs"
                 type="button"
+                aria-label="Set API key"
                 onClick={() => setShowApiKeyModal(true)}
               >
                 <KeyIcon className="size-3" />
               </InputGroupButton>
-              <InputGroupButton
-                variant="default"
-                className="ml-auto rounded-full"
-                size="sm"
-                type="submit"
-                disabled={(!input.trim() && !hasSelection) || isLoading}
-              >
-                {hasSelection ? "Enrich" : "Generate"}
-                <SparklesIcon className="size-3" />
-              </InputGroupButton>
+              {isLoading ? (
+                <InputGroupButton size="icon-xs" aria-label="Stop" onClick={() => agent.cancel()}>
+                  <SquareIcon size={12} />
+                </InputGroupButton>
+              ) : (
+                <InputGroupButton
+                  aria-label={input.trim() ? "Run instruction" : "Enrich selected cells"}
+                  variant="default"
+                  className="ml-auto rounded-md bg-agent text-background hover:bg-agent/90"
+                  size="icon-xs"
+                  type="submit"
+                  disabled={(!input.trim() && !hasSelection) || isLoading}
+                >
+                  <ArrowUpIcon className="size-3.5" />
+                </InputGroupButton>
+              )}
             </InputGroupAddon>
           </InputGroup>
         </form>
