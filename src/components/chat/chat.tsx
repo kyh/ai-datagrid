@@ -610,7 +610,7 @@ export const Chat = ({
                 <InputGroupButton
                   aria-label={input.trim() ? "Run instruction" : "Enrich selected cells"}
                   variant="default"
-                  className="ml-auto rounded-full"
+                  className="ml-auto rounded-md bg-agent text-background hover:bg-agent/90"
                   size="icon-xs"
                   type="submit"
                   disabled={(!input.trim() && !hasSelection) || isLoading}
