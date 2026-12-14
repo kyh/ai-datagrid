@@ -7,7 +7,9 @@ import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { MessageStreamEvent } from "@/lib/tool-stream";
 import { useEveAgent } from "eve/react";
-import { KeyIcon, SparklesIcon, SquareIcon, ArrowUpIcon, XIcon } from "lucide-react";
+import Image from "next/image";
+import { Button } from "../ui/button";
+import { CopyIcon, KeyIcon, SparklesIcon, SquareIcon, ArrowUpIcon, XIcon } from "lucide-react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -89,6 +91,9 @@ const isAuthError = (error: Error): boolean =>
   /unauthorized|forbidden|authentication|api.?key|credential|401|403/iu.test(error.message);
 
 interface ChatProps {
+  selectedCount: number;
+  onCopy: () => void;
+  onDeselect: () => void;
   startTurn: () => ReturnType<typeof captureGridTurn>;
   onColumnsGenerated?: (columns: ColumnDef<DataGridFeatures, DataGridRowData>[]) => number;
   onColumnsUpdated?: (updates: ColumnUpdate[]) => void;
@@ -337,7 +342,48 @@ const applyToolResultToGrid = (result: ToolResult, handlers: ToolResultHandlers)
   }
 };
 
+interface SelectionToolbarProps {
+  selectedCount: number;
+  onCopy?: () => void;
+  onDeselect?: () => void;
+  onOpen: () => void;
+}
+
+const SelectionToolbar = ({ selectedCount, onCopy, onDeselect, onOpen }: SelectionToolbarProps) => {
+  const hasSelection = selectedCount > 0;
+  return (
+    <div className="flex max-w-full items-center gap-1 rounded-xl border bg-background p-1.5 shadow-md shadow-black/10">
+      {hasSelection && (
+        <>
+          <span className="px-2 text-xs font-medium tabular-nums">
+            {selectedCount} {selectedCount === 1 ? "cell" : "cells"}
+          </span>
+          <Button size="sm" variant="ghost" onClick={onCopy} aria-label="Copy selection">
+            <CopyIcon />
+            <span className="hidden sm:inline">Copy</span>
+          </Button>
+        </>
+      )}
+      <Button size="sm" onClick={onOpen}>
+        <SparklesIcon />
+        {hasSelection ? "Enrich" : "Ask AI"}
+      </Button>
+      {hasSelection && (
+        <Button size="icon-sm" variant="ghost" onClick={onDeselect} aria-label="Deselect cells">
+          <XIcon />
+        </Button>
+      )}
+    </div>
+  );
+};
+
+const assistantTitle = (count: number) =>
+  count ? `Enrich ${count} selected ${count === 1 ? "cell" : "cells"}` : "Ask AI";
+
 export const Chat = ({
+  selectedCount,
+  onCopy,
+  onDeselect,
   startTurn,
   onColumnsGenerated,
   onColumnsUpdated,
@@ -356,7 +402,7 @@ export const Chat = ({
 }: ChatProps) => {
   // Use Zustand store for generating cells state
   const { setGeneratingCells, removeGeneratingCell } = useDataGridStore();
-  // AI Prompt state
+  const [open, setOpen] = useState(initialInput.length > 0);
   const [input, setInput] = useState(initialInput);
   const [progress, setProgress] = useState<string | null>(null);
   const [showApiKeyModal, setShowApiKeyModal] = useState(false);
@@ -524,103 +570,154 @@ export const Chat = ({
 
   return (
     <>
-      <div className="grid-instruction" data-grid-chat>
-        {answer && last && (
-          <output className="agent-answer absolute top-full left-2 z-30 max-w-[min(36rem,96vw)] border shadow-lg">
-            <button
-              className="float-right ml-2"
-              type="button"
-              onClick={() => setDismissed(last.id)}
-              aria-label="Dismiss answer"
-            >
-              <XIcon size={14} />
-            </button>
-            {answer}
-          </output>
+      <div
+        className="fixed bottom-12 left-1/2 z-30 w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2"
+        data-grid-chat
+      >
+        {!open && (
+          <SelectionToolbar
+            selectedCount={selectedCount}
+            onCopy={onCopy}
+            onDeselect={onDeselect}
+            onOpen={() => setOpen(true)}
+          />
         )}
-        <div className="agent-strip">
-          <strong>
-            <SparklesIcon size={14} />
-            {hasSelection ? "Selection" : "Table"}
-          </strong>
-          {(hasSelection
-            ? [
-                ["Fill gaps", "Fill only missing selected cells based on their rows."],
-                ["Clean up", "Standardize spelling and capitalization in selected cells."],
-                ["Summarize", "Summarize the selected cells without changing any data."],
-              ]
-            : [
-                ["Add rows", "Append 5 blank rows."],
-                [
-                  "Build tracker",
-                  "Create a project tracker with task, owner, due date and status columns and five example rows.",
-                ],
-                ["Reset view", "Clear filters and sorting."],
-              ]
-          ).map(([label, task]) => (
-            <button
-              type="button"
-              key={label}
-              disabled={isLoading}
-              onClick={() => setInput(task ?? "")}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {progress && !answer && (
-          <div
-            className="absolute top-full left-2 z-30 rounded-md border bg-background px-3 py-1 shadow-sm"
-            aria-live="polite"
-          >
-            <Shimmer className="text-xs">{progress}</Shimmer>
+        {open && (
+          <div className="w-[min(36rem,calc(100vw-1.5rem))] rounded-2xl border bg-background shadow-lg shadow-black/10">
+            <div className="border-b">
+              <div className="flex items-center gap-2 border-b px-3 py-2">
+                <SparklesIcon className="size-4 text-muted-foreground" />
+                <h2 className="text-sm font-medium">{assistantTitle(selectedCount)} </h2>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="ml-auto"
+                  aria-label="Close assistant"
+                  onClick={() => setOpen(false)}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+              <div className="max-h-[min(19rem,42dvh)] space-y-3 overflow-y-auto p-4">
+                {answer && last && (
+                  <output className="agent-answer block whitespace-pre-wrap break-words">
+                    <button
+                      className="float-right ml-2"
+                      type="button"
+                      onClick={() => setDismissed(last.id)}
+                      aria-label="Dismiss answer"
+                    >
+                      <XIcon size={14} />
+                    </button>
+                    {answer}
+                  </output>
+                )}
+                {!answer && !progress && (
+                  <div className="flex items-center gap-3">
+                    <Image
+                      src="/logo-3d.webp"
+                      width={68}
+                      height={68}
+                      className="hidden sm:block"
+                      alt=""
+                      unoptimized
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      {(hasSelection
+                        ? [
+                            ["Fill gaps", "Fill only missing selected cells based on their rows."],
+                            [
+                              "Clean up",
+                              "Standardize spelling and capitalization in selected cells.",
+                            ],
+                            [
+                              "Summarize",
+                              "Summarize the selected cells without changing any data.",
+                            ],
+                          ]
+                        : [
+                            ["Add rows", "Append 5 blank rows."],
+                            [
+                              "Build tracker",
+                              "Create a project tracker with task, owner, due date and status columns and five example rows.",
+                            ],
+                            ["Reset view", "Clear filters and sorting."],
+                          ]
+                      ).map(([label, task]) => (
+                        <button
+                          type="button"
+                          className="rounded-lg border px-3 py-2 text-xs hover:bg-muted"
+                          key={label}
+                          disabled={isLoading}
+                          onClick={() => setInput(task ?? "")}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}{" "}
+                {progress && !answer && (
+                  <div
+                    className="rounded-md border bg-background px-3 py-1 shadow-sm"
+                    aria-live="polite"
+                  >
+                    <Shimmer className="text-xs">{progress}</Shimmer>
+                  </div>
+                )}
+              </div>
+            </div>
+            <form className="p-2" onSubmit={handleSubmit}>
+              <InputGroup className="rounded-xl shadow-none">
+                <InputGroupTextarea
+                  rows={1}
+                  aria-label="Message the assistant"
+                  className="min-h-8 max-h-24 text-sm"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onFocus={handleTextareaFocus}
+                  onKeyDown={handleKeyDown}
+                  placeholder={
+                    hasSelection ? "Transform selected cells…" : "Add columns, filter or sort…"
+                  }
+                  disabled={isLoading}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    variant="outline"
+                    className="rounded-full"
+                    size="icon-xs"
+                    type="button"
+                    aria-label="Set API key"
+                    onClick={() => setShowApiKeyModal(true)}
+                  >
+                    <KeyIcon className="size-3" />
+                  </InputGroupButton>
+                  {isLoading ? (
+                    <InputGroupButton
+                      size="icon-xs"
+                      aria-label="Stop"
+                      onClick={() => agent.cancel()}
+                    >
+                      <SquareIcon size={12} />
+                    </InputGroupButton>
+                  ) : (
+                    <InputGroupButton
+                      aria-label={input.trim() ? "Run instruction" : "Enrich selected cells"}
+                      variant="default"
+                      className="ml-auto rounded-md bg-agent text-background hover:bg-agent/90"
+                      size="icon-xs"
+                      type="submit"
+                      disabled={!input.trim() && !hasSelection}
+                    >
+                      <ArrowUpIcon className="size-3.5" />
+                    </InputGroupButton>
+                  )}
+                </InputGroupAddon>
+              </InputGroup>
+            </form>
           </div>
         )}
-        <form className="min-w-0 flex-1" onSubmit={handleSubmit}>
-          <InputGroup className="rounded-xl shadow-none">
-            <InputGroupTextarea
-              rows={1}
-              aria-label="Grid instruction"
-              className="min-h-8 max-h-24 text-sm"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onFocus={handleTextareaFocus}
-              onKeyDown={handleKeyDown}
-              placeholder={
-                hasSelection ? "Transform selected cells…" : "Add columns, filter or sort…"
-              }
-              disabled={isLoading}
-            />
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                variant="outline"
-                className="rounded-full"
-                size="icon-xs"
-                type="button"
-                aria-label="Set API key"
-                onClick={() => setShowApiKeyModal(true)}
-              >
-                <KeyIcon className="size-3" />
-              </InputGroupButton>
-              {isLoading ? (
-                <InputGroupButton size="icon-xs" aria-label="Stop" onClick={() => agent.cancel()}>
-                  <SquareIcon size={12} />
-                </InputGroupButton>
-              ) : (
-                <InputGroupButton
-                  aria-label={input.trim() ? "Run instruction" : "Enrich selected cells"}
-                  variant="default"
-                  className="ml-auto rounded-md bg-agent text-background hover:bg-agent/90"
-                  size="icon-xs"
-                  type="submit"
-                  disabled={(!input.trim() && !hasSelection) || isLoading}
-                >
-                  <ArrowUpIcon className="size-3.5" />
-                </InputGroupButton>
-              )}
-            </InputGroupAddon>
-          </InputGroup>
-        </form>
       </div>
       <ApiKeyDialog open={showApiKeyModal} onOpenChange={setShowApiKeyModal} />
     </>

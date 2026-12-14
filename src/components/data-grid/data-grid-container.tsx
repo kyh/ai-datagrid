@@ -16,7 +16,6 @@ import { DataGridRowHeightMenu } from "@/components/data-grid/data-grid-row-heig
 import { DataGridSortMenu } from "@/components/data-grid/data-grid-sort-menu";
 import { DataGridViewMenu } from "@/components/data-grid/data-grid-view-menu";
 import { useDataGrid } from "@/hooks/use-data-grid";
-import { useWindowSize } from "@/hooks/use-window-size";
 import { Chat } from "@/components/chat/chat";
 import type {
   CellOpts,
@@ -118,7 +117,6 @@ export const DataGridContainer = <T extends DataGridRowData>({
   defaultColumnId,
   initialChatInput,
 }: DataGridContainerProps<T>) => {
-  const windowSize = useWindowSize({ defaultHeight: 760 });
   const { value: data, setValue: setData, read: readData } = useGridList(initialData);
   const { value: columns, setValue: setColumns, read: readColumns } = useGridList(initialColumns);
 
@@ -551,8 +549,11 @@ export const DataGridContainer = <T extends DataGridRowData>({
         <DataGridRowHeightMenu table={table} align="end" />
         <DataGridViewMenu table={table} align="end" />
       </div>
-      <div className="flex min-w-0 flex-col [grid-area:main]">
+      <div className="flex min-w-0 min-h-0 flex-col border-t [grid-area:main]">
         <Chat
+          selectedCount={tableMeta.selectionState?.selectedCells.size ?? 0}
+          onCopy={() => tableMeta.onCellsCopy?.()}
+          onDeselect={() => tableMeta.onSelectionClear?.()}
           startTurn={startTurn}
           onColumnsGenerated={onColumnsGenerated}
           onColumnsUpdated={onColumnsUpdated}
@@ -574,7 +575,7 @@ export const DataGridContainer = <T extends DataGridRowData>({
           table={table}
           tableMeta={tableMeta}
           hasSelection={hasSelection}
-          height={windowSize.height - (windowSize.width < 820 ? 138 : 100)}
+          className="min-h-0 flex-1 [&>[data-slot=grid]]:max-h-full! [&>[data-slot=grid]]:rounded-none [&>[data-slot=grid]]:border-0 [&_[data-slot=grid-footer]]:mt-16"
         />
         <DataGridKeyboardShortcuts enableSearch={!!dataGridProps.searchState} />
       </div>
