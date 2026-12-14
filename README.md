@@ -8,7 +8,7 @@ A forkable Next.js template featuring an Excel-like UI with AI integration. Buil
 
 ## Try it in the workspace
 
-Select cells to reveal **Fill gaps** and **Clean up**. Review the suggested instruction before running it. Row deletion uses the selection captured when you submitted the request and waits for approval. You can also ask to add rows, change row height or hide columns.
+Select cells and choose **Enrich** to reveal **Fill gaps** and **Clean up**. Review the suggested instruction before running it. Row deletion uses the selection captured when you submitted the request and waits for approval. You can also ask to add rows, change row height or hide columns.
 
 ## Features
 

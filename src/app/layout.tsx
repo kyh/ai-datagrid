@@ -83,7 +83,7 @@ const RootLayout = ({
   <html lang="en" suppressHydrationWarning>
     <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
       <ThemeProvider attribute="class">
-        <div className="grid min-h-dvh grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_1fr] [grid-template-areas:'nav_toolbar''main_main']">
+        <div className="grid-layout grid min-h-dvh grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_1fr] [grid-template-areas:'nav_toolbar''main_main']">
           <Nav />
           {children}
         </div>

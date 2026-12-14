@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -55,11 +56,13 @@ export const Nav = () => {
   const title = allNavItems.find((item) => item.path === pathname)?.label ?? "AI Datagrid";
 
   return (
-    <header className="flex items-center gap-2 p-2 [grid-area:nav]">
+    <header className="flex min-w-0 items-center gap-2 p-2 pl-3 [grid-area:nav]">
+      <Image src="/favicon/favicon.svg" width={24} height={24} alt="" unoptimized />
+      <span className="text-sm font-semibold tracking-tight">AI Datagrid</span>
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant="ghost" size="icon-sm">
+            <Button variant="ghost" size="icon-sm" aria-label="Choose a grid">
               <MenuIcon />
             </Button>
           }
@@ -103,7 +106,7 @@ export const Nav = () => {
           />
         </DropdownMenuContent>
       </DropdownMenu>
-      <h1>{title}</h1>
+      <h1 className="truncate text-sm text-muted-foreground">{title}</h1>
       <Button
         variant="ghost"
         size="icon-sm"
